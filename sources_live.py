@@ -13,10 +13,12 @@ from __future__ import annotations
 import os
 import time
 import base64
+from dataclasses import asdict
 from urllib.parse import quote_plus
 
 import requests
 from models import PartQuery, Listing
+import cache
 
 
 # --------------------------------------------------------------------------
@@ -29,9 +31,12 @@ class EbaySource:
     SEARCH_URL = "https://api.ebay.com/buy/browse/v1/item_summary/search"
     SCOPE = "https://api.ebay.com/oauth/api_scope"
 
-    def __init__(self, client_id: str | None = None, client_secret: str | None = None):
+    def __init__(self, client_id: str | None = None, client_secret: str | None = None,
+                 use_cache: bool = True, cache_ttl: int = cache.DEFAULT_TTL):
         self.client_id = client_id or os.getenv("EBAY_CLIENT_ID")
         self.client_secret = client_secret or os.getenv("EBAY_CLIENT_SECRET")
+        self.use_cache = use_cache
+        self.cache_ttl = cache_ttl
         self._token = None
         self._token_exp = 0.0
 
@@ -71,6 +76,13 @@ class EbaySource:
         if not token:
             return self._deep_link(query)
 
+        term = query.primary_term()
+        ck = cache.key("ebay", term, limit)
+        if self.use_cache:
+            hit = cache.get(ck, self.cache_ttl)
+            if hit is not None:
+                return [Listing(**d) for d in hit]
+
         # Search on the precise part number when we have one (the "secret sauce"),
         # not the fuzzy 'year make model part' text.
         resp = requests.get(
@@ -78,7 +90,7 @@ class EbaySource:
             headers={"Authorization": f"Bearer {token}",
                      # affiliate header optional; needed if you want commissions
                      "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"},
-            params={"q": query.primary_term(), "limit": min(limit, 50),
+            params={"q": term, "limit": min(limit, 50),
                     "filter": "conditions:{NEW|USED}"},
             timeout=20,
         )
@@ -99,6 +111,8 @@ class EbaySource:
                 url=it.get("itemWebUrl", ""),
                 sku=it.get("legacyItemId"),
             ))
+        if self.use_cache:
+            cache.set(ck, [asdict(l) for l in out])
         return out
 
 

@@ -45,11 +45,11 @@ def build_query(vehicle: str, part: str) -> PartQuery:
     return q
 
 
-def gather(query: PartQuery, limit: int) -> list[Listing]:
+def gather(query: PartQuery, limit: int, ebay: EbaySource | None = None) -> list[Listing]:
     results: list[Listing] = []
 
     # Tier 1 — eBay live (or self-fallback to a single deep link if no creds).
-    src = EbaySource()
+    src = ebay or EbaySource()
     try:
         results.extend(src.search(query, limit=limit))
     except Exception as e:  # one bad source shouldn't kill the run
@@ -118,6 +118,8 @@ def main() -> None:
                     help="comma-separated search terms to use, skipping review")
     ap.add_argument("--no-review", action="store_true",
                     help="use auto-resolved terms without the interactive editor")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="bypass the eBay response cache for this run")
     args = ap.parse_args()
 
     query = build_query(args.vehicle, args.part)
@@ -131,7 +133,8 @@ def main() -> None:
     else:
         query.terms = default_terms
 
-    listings = dedupe(gather(query, args.limit))
+    ebay = EbaySource(use_cache=not args.no_cache)
+    listings = dedupe(gather(query, args.limit, ebay=ebay))
 
     if args.html:
         html_str = render.render_html(query, listings)

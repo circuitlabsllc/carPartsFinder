@@ -54,7 +54,7 @@ def render_text(query: PartQuery, listings: list[Listing], limit: int) -> None:
 # --------------------------------------------------------------------------
 # Browser
 # --------------------------------------------------------------------------
-_CSS = """
+CSS = """
 :root { color-scheme: light dark; }
 body { font: 15px/1.5 -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem;
        max-width: 1100px; }
@@ -83,7 +83,9 @@ def _stock_cell(in_stock) -> str:
             None: '<span class="muted">?</span>'}[in_stock]
 
 
-def render_html(query: PartQuery, listings: list[Listing]) -> str:
+def render_fragment(query: PartQuery, listings: list[Listing]) -> str:
+    """The meta block + result tables only — no <html>/<style> wrapper, so it
+    can be embedded in the CLI page OR the web app page."""
     e = html.escape
     label = crossref.label_for_query(query.part, query.make, query.model)
     priced, links = _split(listings)
@@ -94,12 +96,7 @@ def render_html(query: PartQuery, listings: list[Listing]) -> str:
                  f'<br><span class="muted">known SKUs:</span> '
                  f'{e(", ".join(query.known_skus))}')
 
-    parts = [f"<!doctype html><meta charset='utf-8'>",
-             f"<title>PartFinder — {e(query.part)}</title>",
-             f"<style>{_CSS}</style>",
-             "<h1>PartFinder</h1>",
-             f'<p class="sub">Click any link to open the prefilled search.</p>',
-             f'<div class="meta">{meta}</div>']
+    parts = [f'<div class="meta">{meta}</div>']
 
     # Live-priced results
     if priced:
@@ -132,6 +129,17 @@ def render_html(query: PartQuery, listings: list[Listing]) -> str:
         parts.append("</table>")
 
     return "".join(parts)
+
+
+def render_html(query: PartQuery, listings: list[Listing]) -> str:
+    """A complete, standalone HTML document for the CLI's --html output."""
+    e = html.escape
+    return ("<!doctype html><meta charset='utf-8'>"
+            f"<title>PartFinder — {e(query.part)}</title>"
+            f"<style>{CSS}</style>"
+            "<h1>PartFinder</h1>"
+            '<p class="sub">Click any link to open the prefilled search.</p>'
+            + render_fragment(query, listings))
 
 
 def write_and_open(html_str: str, path: str | None = None, open_browser: bool = True) -> str:

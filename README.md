@@ -10,6 +10,20 @@ python partfinder.py "2008 acura tsx" "battery"             # terminal table
 python partfinder.py "2008 acura tsx" "water pump" --limit 15
 ```
 
+### Web app (search box in your browser)
+
+```bash
+python app.py     # serves http://127.0.0.1:5000 and opens it (prefers Firefox)
+```
+
+Or just double-click the **PartFinder** shortcut on your desktop. Flow: enter
+vehicle + part → **review/edit the search terms** → clickable results table.
+
+### Caching
+
+Live eBay API responses are cached to `responses.cache` (1-hour TTL) so repeat
+lookups are instant and don't burn API calls. Bypass with `--no-cache`.
+
 ### Editing the search terms first
 
 By default the tool shows the cross-referenced search terms and lets you tweak
@@ -61,12 +75,14 @@ Without keys the tool still runs — every source falls back to a deep link.
 | File | Role |
 |------|------|
 | `partfinder.py` | CLI entrypoint: parse → crossref → gather → dedupe → render |
+| `app.py` | Flask web app (search box → review terms → results) |
 | `models.py` | `PartQuery` / `Listing` types |
 | `crossref.py` | SKU graph + part-name + battery resolution |
 | `sources_live.py` | eBay (live) Browse API adapter |
 | `deeplinks.py` | the single deep-link engine for every store |
-| `render.py` | text table + clickable HTML table |
-| `tests/` | `python -m pytest` (or `python -m unittest discover tests`) |
+| `cache.py` | TTL file cache for eBay responses |
+| `render.py` | text table + clickable HTML table (shared by CLI + web) |
+| `tests/` | `python -m unittest discover -s tests` |
 
 ## Roadmap
 
@@ -74,5 +90,6 @@ Without keys the tool still runs — every source falls back to a deep link.
 - ✅ v0.1: clickable HTML table (`--html`)
 - ✅ v0.1: part-name → SKU resolution (the secret sauce, wired)
 - ✅ v0.1: review/edit search terms before results (`--terms`, `--no-review`)
-- v0.2: caching, async concurrency, real eBay key (signed up — pending)
-- v0.3: local-pickup awareness, price history, watchlist, web search box
+- ✅ v0.2: eBay response caching (TTL) + web search box (Flask, `app.py`)
+- v0.2: real eBay key (signed up — pending), async concurrency
+- v0.3: local-pickup awareness, price history, watchlist
